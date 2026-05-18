@@ -14,6 +14,7 @@ import {
   setSelectedFileInFlow,
   setCodePaneOutsideDiffPath,
   setFunctionReadState,
+  setOutsideFileReadState,
   setFunctionCollapsedState,
   setHoveredTreeNodeKey
 } from '../state/store.js';
@@ -27,6 +28,7 @@ let ctxCollapseExpandedKeys = new Set();
 let filesNavWidthPx = 260;
 const FILES_NAV_WIDTH_MIN = 190;
 const FILES_NAV_WIDTH_MAX = 520;
+const FILES_NAV_WIDTH_COLLAPSED = 0;
 let filesNavFolderOpenState = new Map();
 let filesNavFolderStateInitialized = false;
 let collapsedFilePaths = new Set();
@@ -1866,6 +1868,30 @@ function clampFilesNavWidth(widthPx) {
   return Math.max(FILES_NAV_WIDTH_MIN, Math.min(FILES_NAV_WIDTH_MAX, widthPx));
 }
 
+/**
+ * @param {string} filePath
+ * @param {boolean} isRead
+ */
+function outsideFileDoneCheckbox(filePath, isRead) {
+  const wrap = document.createElement('span');
+  wrap.className = 'code-files-nav-done-wrap';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.className = 'code-files-nav-done-checkbox flow-tree-flow-done-checkbox';
+  input.checked = isRead;
+  const title = isRead ? 'Mark file as not done' : 'Mark file as done';
+  input.title = title;
+  input.setAttribute('aria-label', title);
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('change', (e) => {
+    e.stopPropagation();
+    const el = /** @type {HTMLInputElement} */ (e.target);
+    setOutsideFileReadState(filePath, el.checked);
+  });
+  wrap.appendChild(input);
+  return wrap;
+}
+
 function setFileSectionCollapsed(section, isCollapsed) {
   const body = section.querySelector('.file-content');
   const toggle = section.querySelector('.file-header-collapse-btn');
@@ -3322,16 +3348,21 @@ function mountFullFileDiffPanel(
   flowPayload,
   sourceLinesByFile,
   diffLinesByFile,
-  prContext
+  prContext,
+  uiState
 ) {
   root.innerHTML = '';
   root.className = 'code-files-root full-file-diff-root';
 
+  const filePathNorm = normalizeNavFilePath(filePath);
+  const outsideFileIsRead = uiState.readOutsideFilePaths?.has(filePathNorm);
+
   const wrap = document.createElement('div');
-  wrap.className = 'full-file-diff-wrap';
+  wrap.className = 'full-file-diff-wrap' + (outsideFileIsRead ? ' full-file-diff-wrap--read' : '');
 
   const bar = document.createElement('div');
   bar.className = 'full-file-diff-bar';
+  bar.appendChild(outsideFileDoneCheckbox(filePath, outsideFileIsRead));
   const title = document.createElement('div');
   title.className = 'full-file-diff-bar-path';
   title.textContent = filePath;
@@ -3525,6 +3556,7 @@ export function renderCodeView(container) {
   filesNavResizer.setAttribute('aria-orientation', 'vertical');
   const contentScroller = document.createElement('div');
   contentScroller.className = 'code-pane-content';
+  contentScroller.tabIndex = -1;
   const filesPanelToggleBtn = document.createElement('button');
   filesPanelToggleBtn.type = 'button';
   filesPanelToggleBtn.className = 'code-files-nav-toggle-btn';
@@ -3674,12 +3706,14 @@ export function renderCodeView(container) {
     for (const filePath of files) {
       if (filterText && !filePath.toLowerCase().includes(filterText)) continue;
       const inRhizome = rhizomeFilePaths.has(normalizeNavFilePath(filePath));
-      const navItem = document.createElement(inRhizome ? 'div' : 'button');
-      if (!inRhizome) navItem.type = 'button';
+      const filePathNorm = normalizeNavFilePath(filePath);
+      const outsideFileIsRead = !inRhizome && uiState.readOutsideFilePaths?.has(filePathNorm);
+      const navItem = document.createElement('div');
       navItem.className =
         'code-files-nav-item' +
         (inRhizome ? ' code-files-nav-item--rhizome-readonly' : '') +
-        (!inRhizome && hasOutsideRhizome ? ' code-files-nav-item--outside-rhizome' : '');
+        (!inRhizome && hasOutsideRhizome ? ' code-files-nav-item--outside-rhizome' : '') +
+        (outsideFileIsRead ? ' code-files-nav-item--read' : '');
       const showingOutside = Boolean(navOutsideDiffPath);
       const isShownFileRow =
         showingOutside &&
@@ -3708,13 +3742,24 @@ export function renderCodeView(container) {
             `</span>`
           : '';
       if (diffStatsTitle) navItem.title = `${navItem.title}. ${diffStatsTitle}`;
-      navItem.innerHTML = `
+
+      if (!inRhizome) {
+        navItem.appendChild(outsideFileDoneCheckbox(filePath, outsideFileIsRead));
+      }
+
+      const navItemMain = document.createElement(inRhizome ? 'div' : 'button');
+      if (!inRhizome) navItemMain.type = 'button';
+      navItemMain.className = 'code-files-nav-item-main';
+      navItemMain.innerHTML = `
         <span class="code-files-nav-file-icon" aria-hidden="true">
           <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M2.75 1h5.5c.464 0 .909.184 1.237.513l3 3c.329.328.513.773.513 1.237v7.5A1.75 1.75 0 0 1 11.25 15h-8.5A1.75 1.75 0 0 1 1 13.25v-10.5C1 1.784 1.784 1 2.75 1Zm5.5 1.5h-5.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25V6H9.75A1.75 1.75 0 0 1 8 4.25V2.5h.25Zm1.25.31V4.25c0 .138.112.25.25.25h1.44L9.5 2.81Z"></path><path d="M8 8.25a.75.75 0 0 1 .75.75v.75h.75a.75.75 0 0 1 0 1.5h-.75V12a.75.75 0 0 1-1.5 0v-.75H6.5a.75.75 0 0 1 0-1.5h.75V9A.75.75 0 0 1 8 8.25Z"></path></svg>
         </span>
         <span class="code-files-nav-name">${escapeHtml(toBaseName(filePath))}</span>${diffStatsHtml}
       `;
-      if (!inRhizome) navItem.addEventListener('click', () => scrollToFile(filePath));
+      if (!inRhizome) {
+        navItemMain.addEventListener('click', () => scrollToFile(filePath));
+      }
+      navItem.appendChild(navItemMain);
       parentEl.appendChild(navItem);
     }
   }
@@ -3762,20 +3807,24 @@ export function renderCodeView(container) {
     document.addEventListener('mouseup', onUp);
   });
 
-  function applyFilesNavCollapsed(collapsed) {
+  function applyFilesNavCollapsed(collapsed, { moveFocus = false } = {}) {
     filesNavCollapsed = collapsed;
+    contentShell.classList.toggle('code-pane-shell--files-nav-collapsed', collapsed);
     filesNav.classList.toggle('code-files-nav-collapsed', collapsed);
+    filesPanelToggleBtn.classList.toggle('code-files-nav-toggle-btn--fab', collapsed);
     if (collapsed) {
       savedFilesNavWidthPx = clampFilesNavWidth(filesNav.getBoundingClientRect().width || filesNavWidthPx);
-      filesNav.style.width = '44px';
+      filesNav.style.width = `${FILES_NAV_WIDTH_COLLAPSED}px`;
+      filesNav.style.flex = '0 0 0';
     } else {
       filesNavWidthPx = clampFilesNavWidth(savedFilesNavWidthPx || filesNavWidthPx);
       filesNav.style.width = `${filesNavWidthPx}px`;
+      filesNav.style.flex = '';
     }
     filesNavResizer.style.display = collapsed ? 'none' : '';
     filesPanelToggleBtn.innerHTML = collapsed
       ? `
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
           <path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 1 1-1.06-1.06L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z"></path>
         </svg>
       `
@@ -3787,10 +3836,19 @@ export function renderCodeView(container) {
     filesPanelToggleBtn.title = collapsed ? 'Show file panel' : 'Hide file panel';
     filesPanelToggleBtn.setAttribute('aria-label', collapsed ? 'Show file panel' : 'Hide file panel');
     filesPanelToggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    filesPanelToggleBtn.tabIndex = collapsed ? -1 : 0;
+    if (collapsed) {
+      filesPanelToggleBtn.blur();
+      if (moveFocus) contentScroller.focus({ preventScroll: true });
+    }
   }
 
+  filesPanelToggleBtn.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+  });
   filesPanelToggleBtn.addEventListener('click', () => {
-    applyFilesNavCollapsed(!filesNavCollapsed);
+    const nextCollapsed = !filesNavCollapsed;
+    applyFilesNavCollapsed(nextCollapsed, { moveFocus: nextCollapsed });
   });
   applyFilesNavCollapsed(filesNavCollapsed);
 
@@ -3801,7 +3859,8 @@ export function renderCodeView(container) {
       flowPayload,
       sourceLinesByFile,
       diffLinesByFile,
-      prContext
+      prContext,
+      uiState
     );
   } else {
     rhizomeRoot.className = 'code-files-root rhizome-code-root';
@@ -3917,6 +3976,14 @@ export function renderCodeView(container) {
   }
 
   reapplyCallSiteReturnHighlight(contentScroller);
+
+  if (filesNavCollapsed) {
+    const active = document.activeElement;
+    if (active === filesPanelToggleBtn || filesNav.contains(active)) {
+      filesPanelToggleBtn.blur();
+      contentScroller.focus({ preventScroll: true });
+    }
+  }
 }
 
 /**

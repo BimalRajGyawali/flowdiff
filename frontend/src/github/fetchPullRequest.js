@@ -12,7 +12,7 @@ import { extractChangedFunctions } from '../parser/extractChangedFunctions.js';
 import { buildFlows } from '../parser/buildFlows.js';
 import { getFunctionDisplayName } from '../parser/functionDisplayName.js';
 
-const CACHE_VERSION = 'v16';
+const CACHE_VERSION = 'v17';
 
 function getCacheKey(owner, repo, number) {
   return `flowdiff:${CACHE_VERSION}:${owner}/${repo}#${number}`;
@@ -28,6 +28,15 @@ function readCachedRawData(cacheKey) {
   } catch {
     return null;
   }
+}
+
+function prMetaFromGithub(meta) {
+  return {
+    title: meta.title ?? '',
+    state: meta.state ?? '',
+    htmlUrl: meta.html_url ?? '',
+    mergedAt: meta.merged_at ?? null
+  };
 }
 
 function writeCachedRawData(cacheKey, rawData) {
@@ -177,7 +186,12 @@ export async function fetchAndAnalyze(prUrl) {
     logFlowDebugDump(prUrl, payload);
     setFlowPayload(payload);
     if (cachedRawData.headSha) {
-      setPrContext(cachedRawData.owner, cachedRawData.repo, String(cachedRawData.number), cachedRawData.headSha);
+      setPrContext(cachedRawData.owner, cachedRawData.repo, String(cachedRawData.number), cachedRawData.headSha, {
+        title: cachedRawData.title ?? '',
+        state: cachedRawData.state ?? '',
+        htmlUrl: cachedRawData.htmlUrl ?? '',
+        mergedAt: cachedRawData.mergedAt ?? null
+      });
     }
     return { source: 'cache' };
   }
@@ -201,6 +215,7 @@ export async function fetchAndAnalyze(prUrl) {
 
     const payload = analyzeRawPullRequestData(diffText, fileContentsByPath);
     logFlowDebugDump(prUrl, payload);
+    const prMeta = prMetaFromGithub(meta);
     writeCachedRawData(cacheKey, {
       prUrl,
       owner,
@@ -208,10 +223,11 @@ export async function fetchAndAnalyze(prUrl) {
       number,
       headSha: meta.head.sha,
       diffText,
-      fileContentsByPath
+      fileContentsByPath,
+      ...prMeta
     });
     setFlowPayload(payload);
-    setPrContext(owner, repo, String(number), meta.head.sha);
+    setPrContext(owner, repo, String(number), meta.head.sha, prMeta);
     return { source: 'network' };
   } catch (error) {
     if (cachedRawData) {

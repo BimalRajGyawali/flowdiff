@@ -9,6 +9,37 @@ import { getState, subscribe } from '../state/store.js';
 const codePane = document.getElementById('code-pane');
 const flowTreePane = document.getElementById('flow-tree-pane');
 const flowListPane = document.getElementById('flow-list-pane');
+const headerPrInfoEl = document.getElementById('header-pr-info');
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderHeaderPrInfo() {
+  if (!headerPrInfoEl) return;
+  const { prContext } = getState();
+  if (!prContext?.owner || !prContext?.repo || !prContext?.number) {
+    headerPrInfoEl.hidden = true;
+    headerPrInfoEl.innerHTML = '';
+    return;
+  }
+
+  const { owner, repo, number, title, htmlUrl } = prContext;
+  const prUrl = htmlUrl || `https://github.com/${owner}/${repo}/pull/${number}`;
+  const displayTitle = title || `Pull request #${number}`;
+
+  headerPrInfoEl.hidden = false;
+  headerPrInfoEl.innerHTML = `
+    <a class="header-pr-link" href="${escapeHtml(prUrl)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(displayTitle)}">
+      <span class="header-pr-title">${escapeHtml(displayTitle)}</span>
+      <span class="header-pr-number">#${escapeHtml(number)}</span>
+    </a>
+  `;
+}
 let flowPaneCollapsed = false;
 let savedCodePaneFlex = '';
 let savedFlowPaneFlex = '';
@@ -27,6 +58,7 @@ function buildCodeStructuralSig() {
     uiState.selectedFlowId ?? '',
     uiState.selectedStandaloneClassId ?? '',
     serializeSet(uiState.readFunctionIds),
+    serializeSet(uiState.readOutsideFilePaths),
     serializeSet(uiState.collapsedFunctionIds),
     uiState.activeFunctionId ?? '',
     uiState.activeTreeNodeKey ?? '',
@@ -62,6 +94,7 @@ let prevHoveredTreeNodeKey = null;
 let prevInViewTreeNodeKey = null;
 
 function render() {
+  renderHeaderPrInfo();
   const { uiState } = getState();
   const hover = uiState.hoveredTreeNodeKey;
   const inView = uiState.inViewTreeNodeKey;
