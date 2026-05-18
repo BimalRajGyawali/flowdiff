@@ -9,10 +9,10 @@ import { emptyFlowPayload } from '../flowSchema.js';
 /** @type {import('../flowSchema.js').FlowPayload} */
 let flowPayload = { ...emptyFlowPayload };
 
-/** @type {{ owner: string, repo: string, number: string, headSha: string } | null } */
+/** @type {{ owner: string, repo: string, number: string, headSha: string, title: string, state: string, htmlUrl: string, mergedAt: string | null } | null } */
 let prContext = null;
 
-/** @type {{ selectedFlowId: string | null, selectedStandaloneClassId: string | null, selectedFileInFlow: string | null, codePaneOutsideDiffPath: string | null, expandedIds: Set<string>, expandedTreeNodeIds: Set<string>, flowTreeExpandedIds: Set<string>, flowTreeSectionCollapsedIds: Set<string>, activeFunctionId: string | null, activeTreeNodeKey: string | null, callSiteCallerTreeNodeKey: string | null, callSiteReturnScrollTarget: { callerTreeNodeKey: string, scrollLine: number, lineKind: 'new' | 'anchor' | 'old', calleeId: string, calleeOrdinalOnLine: number } | null, hoveredTreeNodeKey: string | null, inViewTreeNodeKey: string | null, readFunctionIds: Set<string>, completedFlowIds: Set<string>, callSiteReturnConsumedKeys: Set<string>, collapsedFunctionIds: Set<string>, multiFlowFunctionIds?: Set<string> }} */
+/** @type {{ selectedFlowId: string | null, selectedStandaloneClassId: string | null, selectedFileInFlow: string | null, codePaneOutsideDiffPath: string | null, expandedIds: Set<string>, expandedTreeNodeIds: Set<string>, flowTreeExpandedIds: Set<string>, flowTreeSectionCollapsedIds: Set<string>, activeFunctionId: string | null, activeTreeNodeKey: string | null, callSiteCallerTreeNodeKey: string | null, callSiteReturnScrollTarget: { callerTreeNodeKey: string, scrollLine: number, lineKind: 'new' | 'anchor' | 'old', calleeId: string, calleeOrdinalOnLine: number } | null, hoveredTreeNodeKey: string | null, inViewTreeNodeKey: string | null, readFunctionIds: Set<string>, readOutsideFilePaths: Set<string>, completedFlowIds: Set<string>, callSiteReturnConsumedKeys: Set<string>, collapsedFunctionIds: Set<string>, multiFlowFunctionIds?: Set<string> }} */
 let uiState = {
   selectedFlowId: null,
   selectedStandaloneClassId: null,
@@ -29,6 +29,7 @@ let uiState = {
   hoveredTreeNodeKey: null,
   inViewTreeNodeKey: null,
   readFunctionIds: new Set(),
+  readOutsideFilePaths: new Set(),
   completedFlowIds: new Set(),
   callSiteReturnConsumedKeys: new Set(),
   collapsedFunctionIds: new Set(),
@@ -65,8 +66,27 @@ export function getState() {
   return { flowPayload, uiState, prContext };
 }
 
-export function setPrContext(owner, repo, number, headSha) {
-  prContext = owner && repo && number && headSha ? { owner, repo, number, headSha } : null;
+/**
+ * @param {string} owner
+ * @param {string} repo
+ * @param {string} number
+ * @param {string} headSha
+ * @param {{ title?: string, state?: string, htmlUrl?: string, mergedAt?: string | null }} [meta]
+ */
+export function setPrContext(owner, repo, number, headSha, meta = {}) {
+  prContext =
+    owner && repo && number && headSha
+      ? {
+          owner,
+          repo,
+          number,
+          headSha,
+          title: meta.title ?? '',
+          state: meta.state ?? '',
+          htmlUrl: meta.htmlUrl ?? '',
+          mergedAt: meta.mergedAt ?? null
+        }
+      : null;
   notify();
 }
 
@@ -142,6 +162,7 @@ export function setFlowPayload(payload) {
     hoveredTreeNodeKey: null,
     inViewTreeNodeKey: null,
     readFunctionIds: new Set(),
+    readOutsideFilePaths: new Set(),
     completedFlowIds: new Set(),
     callSiteReturnConsumedKeys: new Set(),
     collapsedFunctionIds: new Set(),
@@ -587,6 +608,28 @@ export function setFunctionReadState(functionId, isRead) {
   notify();
 }
 
+function normalizeOutsideFilePath(filePath) {
+  let s = String(filePath || '').trim().replace(/\\/g, '/');
+  while (s.startsWith('./')) s = s.slice(2);
+  return s;
+}
+
+/**
+ * Toggle or set done/read for a changed file that is not part of any flow.
+ * @param {string} filePath
+ * @param {boolean} [isRead]
+ */
+export function setOutsideFileReadState(filePath, isRead) {
+  const key = normalizeOutsideFilePath(filePath);
+  if (!key) return;
+  const currentlyRead = uiState.readOutsideFilePaths.has(key);
+  const next = typeof isRead === 'boolean' ? isRead : !currentlyRead;
+  if (next === currentlyRead) return;
+  if (next) uiState.readOutsideFilePaths.add(key);
+  else uiState.readOutsideFilePaths.delete(key);
+  notify();
+}
+
 /**
  * All function ids reachable from a flow's root (same closure as the flow list graph).
  * @param {string} flowId
@@ -691,6 +734,7 @@ export function initStore() {
     hoveredTreeNodeKey: null,
     inViewTreeNodeKey: null,
     readFunctionIds: new Set(),
+    readOutsideFilePaths: new Set(),
     completedFlowIds: new Set(),
     callSiteReturnConsumedKeys: new Set(),
     collapsedFunctionIds: new Set(),
