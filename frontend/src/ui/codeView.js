@@ -2321,7 +2321,7 @@ function appendFunctionBodyDiffLine(
       const dataKey = navKey ? ` data-tree-node-key="${escapeHtml(navKey)}"` : '';
       const ordAttr = ` data-fd-callee-ord="${calleeOrdinalOnLine}"`;
       const recClass = isRecursive ? ' call-site-recursive' : '';
-      const title = isRecursive ? 'Jump to definition (already shown above in this flow)' : 'Go to function';
+      const title = isRecursive ? 'Jump to definition (already shown above in this CG-Diffs)' : 'Go to function';
       const fnName = getFunctionDisplayName(payload.functionsById[calleeId]) || calleeId;
       const recContent = isRecursive
         ? `<span class="call-site-recursive-icon" aria-hidden="true">↻</span> ${escapeHtml(fnName)} <span class="call-site-recursive-hint">(already above)</span>`
@@ -2782,6 +2782,16 @@ function renderFunctionBody(
   collapsedMode = false,
   canonicalKeyByFunctionId = new Map()
 ) {
+  if (collapsedMode) {
+    const body = document.createElement('div');
+    body.className = 'function-body';
+    const sigSource = fn.snippet || (fn.kind === 'class' ? `class ${fn.name}:` : `def ${fn.name}(`);
+    const sigHtml = highlightPython(sigSource);
+    body.innerHTML = `<pre class="code-line"><code class="language-python">${sigHtml}</code></pre>`;
+    container.appendChild(body);
+    return;
+  }
+
   const { cut: classLineCut, classMeta: enclosingClassMeta } = getEnclosingClassContextForMethod(
     payload,
     fn,
@@ -2878,31 +2888,6 @@ function renderFunctionBody(
 
   const pathFunctionIds = getPathFunctionIds(pathPrefix);
   const sourceLines = sourceLinesByFile[fn.file] || [];
-
-  if (collapsedMode) {
-    const body = document.createElement('div');
-    body.className = 'function-body';
-    const sigSource = fn.snippet || (fn.kind === 'class' ? `class ${fn.name}:` : `def ${fn.name}(`);
-    const sigHtml = highlightPython(sigSource);
-    body.innerHTML = `<pre class="code-line"><code class="language-python">${sigHtml}</code></pre>`;
-    container.appendChild(body);
-    if (rangesAfter.length && fileMeta) {
-      mountModuleContextInline(
-        container,
-        fileMeta,
-        rangesAfter,
-        fn,
-        sourceLinesByFile,
-        diffLinesByFile,
-        pathPrefix,
-        prContext,
-        'after',
-        false,
-        false
-      );
-    }
-    return;
-  }
 
   // If we don't have any source or diff lines for this file/function (e.g. it wasn't in the git diff),
   // still show at least a best-effort function definition line so the block is never empty.
@@ -3440,7 +3425,7 @@ export function renderCodeView(container) {
     });
   const showStandaloneClasses = !selectedFlow?.rootId && standaloneClasses.length > 0;
   if ((!selectedFlow?.rootId || !flowPayload.functionsById[selectedFlow.rootId]) && !showStandaloneClasses) {
-    container.textContent = 'No flow to show.';
+    container.textContent = 'No CG-Diffs to show.';
     return;
   }
 
@@ -3577,7 +3562,7 @@ export function renderCodeView(container) {
   navTitleName.className = 'code-files-nav-rhizome-name';
   navTitleName.textContent = `${allChangedFiles.length} files`;
   navTitleName.title =
-    'Flow files: path touches at least one node in any flow in this PR (sort first). Muted: never in any flow; click for full file diff.';
+    'CG-Diffs files: path touches at least one node in any CG-Diffs in this PR (sort first). Muted: never in any CG-Diffs; click for full file diff.';
   const titleStack = document.createElement('div');
   titleStack.className = 'code-files-nav-title-stack';
   titleStack.appendChild(navTitleText);
@@ -3727,7 +3712,7 @@ export function renderCodeView(container) {
       if (isShownFileRow || isRhizomeContextRow) navItem.classList.add('active');
       navItem.style.paddingLeft = `${depth * 14 + 30}px`;
       navItem.title = inRhizome
-        ? `${filePath} — in this flow (view via flow tree)`
+        ? `${filePath} — in this CG-Diffs (view via CG-Diffs tree)`
         : `${filePath} — full file diff (not in this outline)`;
       const { added: diffAdded, deleted: diffDeleted } = diffLineAddDelCounts(diffLinesByFile[filePath] || []);
       const diffStatsTitle =

@@ -46,7 +46,7 @@ export function renderFlowList(container) {
   container.innerHTML = '';
 
   if (!flowPayload.flows?.length) {
-    container.textContent = 'No flows.';
+    container.textContent = 'No CG-Diffs.';
     return;
   }
 
@@ -63,7 +63,7 @@ export function renderFlowList(container) {
   list.className = 'flow-list';
 
   if (flowsWithMeta.length === 0) {
-    list.textContent = 'No flows.';
+    list.textContent = 'No CG-Diffs.';
     container.appendChild(list);
     return;
   }
