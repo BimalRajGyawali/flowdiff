@@ -2362,6 +2362,10 @@ body {
   margin: 0;
 }
 
+.function-block.collapsed .function-body {
+  padding-top: 5px;
+}
+
 .call-site {
   cursor: pointer;
   text-decoration: underline;
