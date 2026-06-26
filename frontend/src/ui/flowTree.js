@@ -50,8 +50,8 @@ function flowDoneCheckbox(flowId, isComplete) {
   input.className = 'flow-tree-flow-done-checkbox';
   input.checked = isComplete;
   const title = isComplete
-    ? 'Unmark flow as done (read marks clear when no other completed flow still covers them)'
-    : 'Mark entire flow as done (marks every function in this flow as read)';
+    ? 'Unmark CG-Diffs as done (read marks clear when no other completed CG-Diffs still covers them)'
+    : 'Mark entire CG-Diffs as done (marks every function in this CG-Diffs as read)';
   input.title = title;
   input.setAttribute('aria-label', title);
   input.addEventListener('click', (e) => e.stopPropagation());
@@ -414,7 +414,7 @@ export function renderFlowTree(container) {
   const standaloneClassIds = (flowPayload.standaloneClassIds || []).filter((id) => flowPayload.functionsById[id]);
 
   if (!flowPayload.flows?.length && standaloneClassIds.length === 0) {
-    container.textContent = 'No flows.';
+    container.textContent = 'No CG-Diffs.';
     return;
   }
 
@@ -446,7 +446,7 @@ export function renderFlowTree(container) {
 
   const title = document.createElement('div');
   title.className = 'flow-tree-pane-title';
-  title.textContent = 'FLOWS';
+  title.textContent = 'CG-Diffs';
   wrapper.appendChild(title);
 
   for (let idx = 0; idx < flowPayload.flows.length; idx++) {
@@ -522,9 +522,9 @@ export function renderFlowTree(container) {
         caret.type = 'button';
         caret.className = 'flow-tree-node-caret flow-tree-flow-section-caret' + (sectionCollapsed ? ' is-collapsed' : '');
         caret.setAttribute('aria-expanded', sectionCollapsed ? 'false' : 'true');
-        caret.setAttribute('aria-label', sectionCollapsed ? 'Expand class flow' : 'Collapse class flow');
+        caret.setAttribute('aria-label', sectionCollapsed ? 'Expand class CG-Diffs' : 'Collapse class CG-Diffs');
         caret.textContent = sectionCollapsed ? '›' : '⌄';
-        caret.title = sectionCollapsed ? 'Expand flow' : 'Collapse flow';
+        caret.title = sectionCollapsed ? 'Expand CG-Diffs' : 'Collapse CG-Diffs';
         caret.addEventListener('click', (e) => {
           e.stopPropagation();
           toggleFlowTreeSectionCollapsed(flow.id);
@@ -568,9 +568,9 @@ export function renderFlowTree(container) {
       caret.type = 'button';
       caret.className = 'flow-tree-node-caret flow-tree-flow-section-caret' + (sectionCollapsed ? ' is-collapsed' : '');
       caret.setAttribute('aria-expanded', sectionCollapsed ? 'false' : 'true');
-      caret.setAttribute('aria-label', sectionCollapsed ? 'Expand class-membership flow' : 'Collapse class-membership flow');
+      caret.setAttribute('aria-label', sectionCollapsed ? 'Expand class-membership CG-Diffs' : 'Collapse class-membership CG-Diffs');
       caret.textContent = sectionCollapsed ? '›' : '⌄';
-      caret.title = sectionCollapsed ? 'Expand flow' : 'Collapse flow';
+      caret.title = sectionCollapsed ? 'Expand CG-Diffs' : 'Collapse CG-Diffs';
       caret.addEventListener('click', (e) => {
         e.stopPropagation();
         toggleFlowTreeSectionCollapsed(flow.id);
@@ -663,7 +663,7 @@ export function renderFlowTree(container) {
     }
     const title = document.createElement('div');
     title.className = 'flow-tree-pane-title';
-    title.textContent = 'CLASSES WITHOUT FLOWS';
+    title.textContent = 'Classes without CG-Diffs';
     wrapper.appendChild(title);
     const section = document.createElement('section');
     section.className = 'flow-tree-flow-section';

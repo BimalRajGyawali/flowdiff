@@ -357,9 +357,8 @@ body {
 .code-files-nav-rhizome-kicker {
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.01em;
   color: #6e7781;
-  text-transform: uppercase;
 }
 
 .code-files-nav-rhizome-name {
@@ -2361,6 +2360,10 @@ body {
 .function-body {
   padding: 0 8px 8px;
   margin: 0;
+}
+
+.function-block.collapsed .function-body {
+  padding-top: 5px;
 }
 
 .call-site {
